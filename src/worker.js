@@ -1062,8 +1062,9 @@ async function handleMcp(request, env, ctx) {
         );
       }
       const name = params?.name;
-      const fn = TOOL_DISPATCH[name];
-      if (!fn) return json(jsonRpcError(id, -32601, `Unknown tool: ${name}`));
+      // Own properties only: inherited names such as "constructor" must not resolve.
+      const fn = typeof name === "string" && Object.hasOwn(TOOL_DISPATCH, name) ? TOOL_DISPATCH[name] : null;
+      if (typeof fn !== "function") return json(jsonRpcError(id, -32601, `Unknown tool: ${name}`));
       const result = await fn(env, ctx, params?.arguments || {});
       return json(jsonRpc(id, {
         content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
