@@ -367,6 +367,10 @@ async function handleKeyRotate(request, env, userId) {
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare("UPDATE api_keys SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now, userId),
+    // OAuth access tokens live in api_keys (kind='oauth') and are revoked above. Also revoke
+    // refresh tokens and drop unredeemed auth codes so a connected app cannot mint new ones.
+    env.DB.prepare("UPDATE oauth_refresh_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").bind(now, userId),
+    env.DB.prepare("DELETE FROM oauth_codes WHERE user_id = ?").bind(userId),
     env.DB.prepare("INSERT INTO api_keys (key_hash, user_id, label, created_at) VALUES (?, ?, ?, ?)")
       .bind(keyHash, userId, "rotated", now),
   ]);
